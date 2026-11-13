@@ -1,0 +1,22 @@
+{
+  "name": "@aie/fork-sync",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "comment": "Shared AIE fork-sync engine. Each consumer repo owns patches + config; this package re-applies and verifies.",
+  "scripts": {
+    "reapply": "bun run run.ts",
+    "conformity": "bun run check-conformity.ts",
+    "write-pr": "bun run write-pr.ts",
+    "review": "bun run review.ts",
+    "test": "bun test",
+    "typecheck": "bunx tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "4.1.8"
+  },
+  "devDependencies": {
+    "@tsconfig/bun": "1.0.9",
+    "@types/bun": "1.3.13"
+  }
+}

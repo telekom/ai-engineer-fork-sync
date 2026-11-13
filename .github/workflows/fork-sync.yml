@@ -1,0 +1,222 @@
+# Shared manual re-apply + advisory review.
+#
+# Call from a consumer repository:
+#   jobs:
+#     fork-sync:
+#       uses: <org>/aie-fork-sync/.github/workflows/fork-sync.yml@<pinned-sha>
+#       with:
+#         upstream_tag: v1.18.18
+#         aie_ref: v1.18.10-aie
+#         fork_sync_engine_repo: <org>/aie-fork-sync
+#         fork_sync_engine_ref: <pinned-sha>
+#       secrets:
+#         PROJECT_ACCESS_TOKEN: ${{ secrets.PROJECT_ACCESS_TOKEN }}
+#         AIE_API_KEY: ${{ secrets.AIE_API_KEY }}
+#
+# PROJECT_ACCESS_TOKEN must be able to push branches and tags and open pull
+# requests. A workflow GITHUB_TOKEN push does not start other workflows, so the
+# try-out tag is pushed with this token.
+#
+# Do NOT create a vX.Y.Z-aie tag from this workflow.
+name: Fork sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: Pristine upstream tag (for example v1.18.18)
+        required: true
+        type: string
+      aie_ref:
+        description: Last shipped *-aie tag
+        required: true
+        type: string
+      job:
+        description: Which job to run
+        required: true
+        type: choice
+        default: reapply
+        options:
+          - reapply
+          - review
+      fork_sync_engine_repo:
+        description: Engine repository (owner/repo). Empty uses in-tree script/fork-sync.
+        required: false
+        type: string
+        default: ""
+      fork_sync_engine_ref:
+        description: Engine pin (commit SHA preferred)
+        required: false
+        type: string
+        default: ""
+      fork_sync_cheap_model:
+        description: Model id for the re-apply agent
+        required: false
+        type: string
+        default: GLM-5.3-Flash-Preview
+  workflow_call:
+    inputs:
+      upstream_tag:
+        required: true
+        type: string
+      aie_ref:
+        required: true
+        type: string
+      job:
+        required: false
+        type: string
+        default: reapply
+      fork_sync_engine_repo:
+        required: false
+        type: string
+        default: ""
+      fork_sync_engine_ref:
+        required: false
+        type: string
+        default: ""
+      fork_sync_cheap_model:
+        required: false
+        type: string
+        default: GLM-5.3-Flash-Preview
+    secrets:
+      PROJECT_ACCESS_TOKEN:
+        required: true
+      AIE_API_KEY:
+        required: true
+      LANGFUSE_SECRET_KEY:
+        required: false
+      LANGFUSE_PUBLIC_KEY:
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-sync-${{ github.repository }}-${{ inputs.job }}-${{ inputs.upstream_tag }}
+  cancel-in-progress: false
+
+jobs:
+  fork-sync-reapply:
+    if: inputs.job != 'review'
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_ACCESS_TOKEN: ${{ secrets.PROJECT_ACCESS_TOKEN }}
+      AIE_API_KEY: ${{ secrets.AIE_API_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      UPSTREAM_TAG: ${{ inputs.upstream_tag }}
+      AIE_REF: ${{ inputs.aie_ref }}
+      FORK_SYNC_ENGINE_REPO: ${{ inputs.fork_sync_engine_repo }}
+      FORK_SYNC_ENGINE_REF: ${{ inputs.fork_sync_engine_ref }}
+      FORK_SYNC_CHEAP_MODEL: ${{ inputs.fork_sync_cheap_model }}
+      FORK_SYNC_TOOLING_REF: ${{ github.sha }}
+      LANGFUSE_BASE_URL: https://llmops.telekom.de
+      FORK_SYNC_RUN_TESTS: "0"
+      FORK_SYNC_MODIFY_CONCURRENCY: "1"
+      HUSKY: "0"
+      BUN_INSTALL_CACHE_DIR: /tmp/bun-cache
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          token: ${{ secrets.PROJECT_ACCESS_TOKEN }}
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install OpenCode CLI
+        run: npm install -g opencode-ai@1.17.20
+      - name: Re-apply AIE patches
+        run: |
+          set -euo pipefail
+          workflow_ref="${GITHUB_WORKFLOW_REF:?}"
+          without_git_ref="${workflow_ref%@*}"
+          engine_repo="${without_git_ref%%/.github/*}"
+          engine_git_ref="${workflow_ref##*@}"
+          host="${GITHUB_SERVER_URL#https://}"
+          host="${host#http://}"
+          host="${host%/}"
+          dest="/tmp/aie-fork-sync-ci"
+          rm -rf "${dest}"
+          git clone --depth=1 "https://x-access-token:${PROJECT_ACCESS_TOKEN}@${host}/${engine_repo}.git" "${dest}"
+          git -C "${dest}" fetch --depth=1 origin "${engine_git_ref}"
+          git -C "${dest}" checkout --force FETCH_HEAD
+          bash "${dest}/ci/fork-sync-reapply.sh"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fork-sync-reapply
+          if-no-files-found: ignore
+          retention-days: 30
+          path: |
+            script/fork-sync/out/report.md
+            script/fork-sync/out/conformity.md
+            script/fork-sync/out/pr.md
+            script/fork-sync/out/pr-url.txt
+            script/fork-sync/out/review.md
+            script/fork-sync/out/review-pr.md
+            script/fork-sync/out/review-agent.raw.md
+            script/fork-sync/out/review-pr-url.txt
+            script/fork-sync/out/diffs/
+
+  fork-sync-review:
+    if: inputs.job == 'review'
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_ACCESS_TOKEN: ${{ secrets.PROJECT_ACCESS_TOKEN }}
+      AIE_API_KEY: ${{ secrets.AIE_API_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      UPSTREAM_TAG: ${{ inputs.upstream_tag }}
+      AIE_REF: ${{ inputs.aie_ref }}
+      FORK_SYNC_ENGINE_REPO: ${{ inputs.fork_sync_engine_repo }}
+      FORK_SYNC_ENGINE_REF: ${{ inputs.fork_sync_engine_ref }}
+      FORK_SYNC_CHEAP_MODEL: ${{ inputs.fork_sync_cheap_model }}
+      FORK_SYNC_TOOLING_REF: ${{ github.sha }}
+      LANGFUSE_BASE_URL: https://llmops.telekom.de
+      HUSKY: "0"
+      BUN_INSTALL_CACHE_DIR: /tmp/bun-cache
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          token: ${{ secrets.PROJECT_ACCESS_TOKEN }}
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install OpenCode CLI
+        run: npm install -g opencode-ai@1.17.20
+      - name: Review sync branch
+        run: |
+          set -euo pipefail
+          workflow_ref="${GITHUB_WORKFLOW_REF:?}"
+          without_git_ref="${workflow_ref%@*}"
+          engine_repo="${without_git_ref%%/.github/*}"
+          engine_git_ref="${workflow_ref##*@}"
+          host="${GITHUB_SERVER_URL#https://}"
+          host="${host#http://}"
+          host="${host%/}"
+          dest="/tmp/aie-fork-sync-ci"
+          rm -rf "${dest}"
+          git clone --depth=1 "https://x-access-token:${PROJECT_ACCESS_TOKEN}@${host}/${engine_repo}.git" "${dest}"
+          git -C "${dest}" fetch --depth=1 origin "${engine_git_ref}"
+          git -C "${dest}" checkout --force FETCH_HEAD
+          bash "${dest}/ci/fork-sync-review.sh"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fork-sync-review
+          if-no-files-found: ignore
+          retention-days: 30
+          path: |
+            script/fork-sync/out/review.md
+            script/fork-sync/out/review-pr.md
+            script/fork-sync/out/review-agent.raw.md
+            script/fork-sync/out/review-security-threads.md
+            script/fork-sync/out/review-dev-replies.md
+            script/fork-sync/out/review-security-fix.raw.md
+            script/fork-sync/out/review-pr-url.txt
+            script/fork-sync/out/diffs/

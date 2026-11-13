@@ -1,0 +1,45 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "share": "disabled",
+  "experimental": {
+    // On only when LANGFUSE_* secrets are set (run.ts maps them to OTEL_*).
+    // Leaving this true with the OTEL plugin and no exporter crashes the server.
+    "openTelemetry": false
+  },
+  "permission": {
+    "webfetch": "deny",
+    "websearch": "deny"
+  },
+  // Hub models we can actually call. Override with FORK_SYNC_CHEAP_MODEL.
+  "model": "ai-engineer/GLM-5.2",
+  "small_model": "ai-engineer/GLM-5.2",
+  "enabled_providers": ["ai-engineer"],
+  "disabled_providers": ["opencode", "openrouter"],
+  "provider": {
+    "ai-engineer": {
+      "name": "AI Engineer",
+      "npm": "@ai-sdk/openai-compatible",
+      "env": ["AIE_API_KEY"],
+      "options": {
+        "baseURL": "https://llm-server.llmhub.t-systems.net/v1"
+      },
+      "models": {
+        "Qwen3.6-35B-A3B-FP8": {
+          "name": "Qwen3.6-35B-A3B-FP8"
+        },
+        "gpt-oss-120b": {
+          "name": "gpt-oss-120b"
+        },
+        "Mistral-Small-4-119B-2603": {
+          "name": "Mistral-Small-4-119B-2603"
+        },
+        "GLM-5.2": {
+          "name": "GLM-5.2"
+        },
+        "GLM-5.3-Flash-Preview": {
+          "name": "GLM-5.3-Flash-Preview"
+        }
+      }
+    }
+  }
+}
