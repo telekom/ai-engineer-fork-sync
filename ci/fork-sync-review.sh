@@ -5,6 +5,8 @@ set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck disable=SC1091
 source "${SCRIPT_DIR}/github-env.sh"
+fork_sync_enter_ci_image
+require_pinned_engine_sha
 
 test -n "${GITHUB_WORKSPACE:-}" || { echo "GITHUB_WORKSPACE is required"; exit 1; }
 cd "${GITHUB_WORKSPACE}"
@@ -26,7 +28,7 @@ git checkout "${REVIEW_BRANCH}"
 echo "Review branch: ${REVIEW_BRANCH}"
 
 if [ -n "${FORK_SYNC_ENGINE_REPO}" ]; then
-  test -n "${FORK_SYNC_ENGINE_REF}" || { echo "Set FORK_SYNC_ENGINE_REF"; exit 1; }
+  require_pinned_engine_sha
   ENGINE_DIR="/tmp/aie-fork-sync"
   rm -rf "${ENGINE_DIR}"
   git clone --depth=1 "$(git_auth_url "${FORK_SYNC_ENGINE_REPO}" "${PROJECT_ACCESS_TOKEN}")" "${ENGINE_DIR}"

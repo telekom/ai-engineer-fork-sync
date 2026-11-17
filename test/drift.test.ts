@@ -57,6 +57,38 @@ test("catalog, fork-sync workflow, and .opencode are not uncovered", async () =>
   expect(report.ok).toBe(true)
 })
 
+test("a pattern missing on AIE_REF is present when the tooling ref has the file", async () => {
+  const root = gitTree({ "old.yml": "publish_stable\n" })
+  const base = execSync("git rev-parse HEAD", { cwd: root }).toString().trim()
+  mkdirSync(join(root, ".github/workflows"), { recursive: true })
+  writeFileSync(join(root, ".github/workflows/aie-publish-test.yml"), "publish_test\nzoocode-aie\n")
+  execSync("git add -A && git -c user.email=a@b -c user.name=a commit -qm tooling", { cwd: root })
+  const tooling = execSync("git rev-parse HEAD", { cwd: root }).toString().trim()
+  const prev = process.env.FORK_SYNC_TOOLING_REF
+  process.env.FORK_SYNC_TOOLING_REF = tooling
+  try {
+    const report = await checkDrift(
+      [
+        definePatch({
+          id: "github-vsix-test",
+          title: "try-out",
+          strategy: "add",
+          intent: "x",
+          targets: [".github/workflows/aie-publish-test.yml"],
+          verify: [{ pattern: "publish_test", path: ".github/workflows/aie-publish-test.yml" }],
+        }),
+      ],
+      root,
+      { ref: base },
+    )
+    expect(report.missing).toEqual([])
+    expect(report.ok).toBe(true)
+  } finally {
+    if (prev === undefined) delete process.env.FORK_SYNC_TOOLING_REF
+    else process.env.FORK_SYNC_TOOLING_REF = prev
+  }
+})
+
 test("docs are ignored: a marker in a *.md / specs / patches file is not uncovered", async () => {
   const root = gitTree({ "config/opencode.jsonc": "x", "specs/note.md": "uses @aie scope", "README.md": "@aie" })
   const p = definePatch({

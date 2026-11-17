@@ -19,7 +19,7 @@ const isDoc = (f: string) => f.startsWith("specs/") || f.startsWith("patches/") 
 function isTooling(f: string) {
   if (f.startsWith("script/fork-sync/")) return true
   if (f.startsWith(".opencode/")) return true
-  if (f === ".github/workflows/fork-sync.yml") return true
+  if (f.startsWith(".github/workflows/fork-sync")) return true
   return false
 }
 
@@ -50,15 +50,18 @@ export async function checkDrift(
   const ref = opts.ref ?? process.env.AIE_REF ?? "origin/aie"
   const markers = opts.markers ?? DEFAULT_MARKERS
 
+  const tooling = process.env.FORK_SYNC_TOOLING_REF?.trim()
+  const patternRefs = tooling && tooling !== ref ? [ref, tooling] : [ref]
   const missing: MissingPattern[] = []
   for (const p of patches) {
     if (p.strategy === "removal") continue
     for (const check of p.verify) {
       if (check.expect === "absent") continue
-      const text = gitShow(repoRoot, ref, check.path)
-      if (text === null || !text.includes(check.pattern)) {
-        missing.push({ id: p.id, pattern: check.pattern, path: check.path })
-      }
+      const present = patternRefs.some((candidate) => {
+        const text = gitShow(repoRoot, candidate, check.path)
+        return text !== null && text.includes(check.pattern)
+      })
+      if (!present) missing.push({ id: p.id, pattern: check.pattern, path: check.path })
     }
   }
 

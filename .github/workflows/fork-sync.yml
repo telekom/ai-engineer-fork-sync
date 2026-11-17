@@ -50,10 +50,10 @@ on:
         type: string
         default: ""
       fork_sync_cheap_model:
-        description: Model id for the re-apply agent
+        description: Model id the LLM Hub serves (provider/model)
         required: false
         type: string
-        default: GLM-5.3-Flash-Preview
+        default: ai-engineer/GLM-5.3-Flash-Preview
   workflow_call:
     inputs:
       upstream_tag:
@@ -77,7 +77,7 @@ on:
       fork_sync_cheap_model:
         required: false
         type: string
-        default: GLM-5.3-Flash-Preview
+        default: ai-engineer/GLM-5.3-Flash-Preview
     secrets:
       PROJECT_ACCESS_TOKEN:
         required: true
@@ -121,12 +121,6 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           token: ${{ secrets.PROJECT_ACCESS_TOKEN }}
-      - uses: oven-sh/setup-bun@v2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install OpenCode CLI
-        run: npm install -g opencode-ai@1.17.20
       - name: Re-apply AIE patches
         run: |
           set -euo pipefail
@@ -183,12 +177,6 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           token: ${{ secrets.PROJECT_ACCESS_TOKEN }}
-      - uses: oven-sh/setup-bun@v2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install OpenCode CLI
-        run: npm install -g opencode-ai@1.17.20
       - name: Review sync branch
         run: |
           set -euo pipefail

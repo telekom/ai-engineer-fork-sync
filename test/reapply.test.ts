@@ -1,8 +1,9 @@
 import { test, expect } from "bun:test"
-import { mkdtempSync, mkdirSync, writeFileSync } from "fs"
+import { execSync } from "child_process"
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "fs"
 import { tmpdir } from "os"
 import { join } from "path"
-import { reapplyAll, reapplyPatch } from "../src/reapply"
+import { materializeViaGit, reapplyAll, reapplyPatch } from "../src/reapply"
 import { runVerify } from "../src/verify"
 import { definePatch } from "../src/patch"
 
@@ -28,6 +29,42 @@ test("verify: present passes when found; absent passes when missing", async () =
   })
   const res = await runVerify(patch, root)
   expect(res.ok).toBe(true)
+})
+
+test("materializeViaGit falls back to FORK_SYNC_TOOLING_REF when AIE_REF lacks the file", async () => {
+  const root = mkdtempSync(join(tmpdir(), "materialize-"))
+  execSync("git init -q && git -c user.email=a@b -c user.name=a commit -qm base --allow-empty", { cwd: root })
+  const base = execSync("git rev-parse HEAD", { cwd: root }).toString().trim()
+  mkdirSync(join(root, ".github/workflows"), { recursive: true })
+  writeFileSync(join(root, ".github/workflows/aie-publish-test.yml"), "publish_test\n")
+  execSync("git add -A && git -c user.email=a@b -c user.name=a commit -qm tooling", { cwd: root })
+  const tooling = execSync("git rev-parse HEAD", { cwd: root }).toString().trim()
+  execSync("git rm -q .github/workflows/aie-publish-test.yml && git -c user.email=a@b -c user.name=a commit -qm drop", {
+    cwd: root,
+  })
+  const prevAie = process.env.AIE_REF
+  const prevTool = process.env.FORK_SYNC_TOOLING_REF
+  process.env.AIE_REF = base
+  process.env.FORK_SYNC_TOOLING_REF = tooling
+  try {
+    await materializeViaGit(
+      definePatch({
+        id: "github-vsix-test",
+        title: "try-out",
+        strategy: "add",
+        intent: "x",
+        targets: [".github/workflows/aie-publish-test.yml"],
+        verify: [{ pattern: "publish_test", path: ".github/workflows/aie-publish-test.yml" }],
+      }),
+      root,
+    )
+  } finally {
+    if (prevAie === undefined) delete process.env.AIE_REF
+    else process.env.AIE_REF = prevAie
+    if (prevTool === undefined) delete process.env.FORK_SYNC_TOOLING_REF
+    else process.env.FORK_SYNC_TOOLING_REF = prevTool
+  }
+  expect(readFileSync(join(root, ".github/workflows/aie-publish-test.yml"), "utf8")).toContain("publish_test")
 })
 
 test("reapply: modify runs dispatchModify and verifies result", async () => {

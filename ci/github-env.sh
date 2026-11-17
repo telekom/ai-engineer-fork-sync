@@ -56,3 +56,44 @@ git_ci_commit() {
     -c user.name="github-actions[bot]" \
     commit -m "$1"
 }
+
+# Production syncs clone the engine at a commit SHA. A branch name floats.
+require_pinned_engine_sha() {
+  if [ -z "${FORK_SYNC_ENGINE_REPO:-}" ]; then
+    return 0
+  fi
+  case "${FORK_SYNC_ENGINE_REF:-}" in
+    [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f])
+      return 0
+      ;;
+  esac
+  echo "FORK_SYNC_ENGINE_REF must be a 40-character commit SHA. A branch is not a production pin."
+  echo "Got: '${FORK_SYNC_ENGINE_REF:-}'"
+  exit 1
+}
+
+# GitHub-hosted job: rebuild nothing on the VM. Run this script inside the
+# image that has opencode on PATH. The runner's network is the container
+# network (--network host) so LLM Hub and Langfuse egress match the runner.
+fork_sync_enter_ci_image() {
+  if [ "${GITHUB_ACTIONS:-}" != "true" ] || [ "${FORK_SYNC_INSIDE_IMAGE:-}" = "1" ]; then
+    return 0
+  fi
+  test -n "${SCRIPT_DIR:-}" || { echo "SCRIPT_DIR is required"; exit 1; }
+  local image="aie-fork-sync-ci"
+  local env_file
+  docker build -t "${image}" -f "${SCRIPT_DIR}/Dockerfile" "${SCRIPT_DIR}"
+  env_file="$(mktemp)"
+  env | grep -E '^(GITHUB_|PROJECT_|AIE_|LANGFUSE_|UPSTREAM_|FORK_SYNC_|HUSKY|BUN_|CI=)' > "${env_file}" || true
+  echo "FORK_SYNC_INSIDE_IMAGE=1" >> "${env_file}"
+  docker run --rm --network host \
+    -v "${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}" \
+    -v /tmp:/tmp \
+    -w "${GITHUB_WORKSPACE}" \
+    --env-file "${env_file}" \
+    "${image}" \
+    bash "${SCRIPT_DIR}/$(basename "$0")"
+  local rc=$?
+  rm -f "${env_file}"
+  exit "${rc}"
+}

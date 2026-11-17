@@ -53,23 +53,39 @@ async function runWithConcurrency<T>(items: T[], limit: number, fn: (item: T) =>
   )
 }
 
+function materializeRefs() {
+  const primary = process.env.AIE_REF ?? "origin/aie"
+  const tooling = process.env.FORK_SYNC_TOOLING_REF?.trim()
+  if (tooling && tooling !== primary) return [primary, tooling]
+  return [primary]
+}
+
 export const materializeViaGit: MaterializeFn = async (patch, treeRoot) =>
   materializeMutex(async () => {
-    const ref = process.env.AIE_REF ?? "origin/aie"
+    const refs = materializeRefs()
     const missing: string[] = []
     for (const target of patch.targets) {
-      log("checkout", patch.id, { ref, target })
-      const proc = Bun.spawn(["git", "checkout", ref, "--", target], {
-        cwd: treeRoot,
-        stdout: "inherit",
-        stderr: "inherit",
-      })
-      if ((await proc.exited) !== 0) missing.push(target)
+      let checkedOut = false
+      for (const ref of refs) {
+        log("checkout", patch.id, { ref, target })
+        const proc = Bun.spawn(["git", "checkout", ref, "--", target], {
+          cwd: treeRoot,
+          stdout: "inherit",
+          stderr: "inherit",
+        })
+        if ((await proc.exited) === 0) {
+          checkedOut = true
+          break
+        }
+      }
+      if (!checkedOut) missing.push(target)
     }
     if (missing.length === patch.targets.length) {
-      throw new Error(`materializeAdd failed for ${patch.id}: none of ${patch.targets.join(", ")} exist on ${ref}`)
+      throw new Error(
+        `materializeAdd failed for ${patch.id}: none of ${patch.targets.join(", ")} exist on ${refs.join(" or ")}`,
+      )
     }
-    if (missing.length) log("checkout:skip", patch.id, { ref, missing: missing.join(",") })
+    if (missing.length) log("checkout:skip", patch.id, { ref: refs.join(","), missing: missing.join(",") })
   })
 
 export async function reapplyPatch(patch: Patch, treeRoot: string, deps: ReapplyDeps): Promise<ReapplyResult> {
