@@ -47,7 +47,7 @@ export function classifyAgentFailure(output: string) {
     return "OpenCode server crashed during the LLM stream (UnknownError). Check opencode.log in artifacts. Often the OTEL plugin with no Langfuse keys, or --model missing the ai-engineer/ prefix."
   }
   if (/upstream transport error|error decoding response body/i.test(output)) {
-    return "LLM Hub transport error (response decode failed). Retry the job or set FORK_SYNC_CHEAP_MODEL to GLM-5.3-Flash-Preview."
+    return "LLM Hub transport error (response decode failed). Retry the job or set FORK_SYNC_CHEAP_MODEL to GLM-5.3-Flash."
   }
   if (/permission requested: external_directory|The user rejected permission/.test(output)) {
     return "Agent read a path outside the worktree (often a typo in an absolute /Users/... path). Use relative targets only; falling back to last AIE file."

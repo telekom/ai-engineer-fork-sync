@@ -11,8 +11,8 @@
     "websearch": "deny"
   },
   // Hub models we can actually call. Override with FORK_SYNC_CHEAP_MODEL.
-  "model": "ai-engineer/GLM-5.2",
-  "small_model": "ai-engineer/GLM-5.2",
+  "model": "ai-engineer/GLM-5.3-Flash",
+  "small_model": "ai-engineer/GLM-5.3-Flash",
   "enabled_providers": ["ai-engineer"],
   "disabled_providers": ["opencode", "openrouter"],
   "provider": {
@@ -36,8 +36,8 @@
         "GLM-5.2": {
           "name": "GLM-5.2"
         },
-        "GLM-5.3-Flash-Preview": {
-          "name": "GLM-5.3-Flash-Preview"
+        "GLM-5.3-Flash": {
+          "name": "GLM-5.3-Flash"
         }
       }
     }

@@ -11,7 +11,7 @@ Sibling of `aie-opencode`. GitHub repository (create this project if it does not
 
 Pin `FORK_SYNC_ENGINE_REF` to a 40-character commit SHA in each consumer. A branch name is rejected. Do not float an unreviewed branch in production syncs.
 
-The GitHub job builds `ci/Dockerfile` (bun, git, and the `opencode` CLI on `PATH`) and runs the sync inside that image with the runner network, so egress to the LLM Hub (`https://llm-server.llmhub.t-systems.net`) and Langfuse (`https://llmops.telekom.de`) is the runner's egress. `FORK_SYNC_CHEAP_MODEL` defaults to `ai-engineer/GLM-5.3-Flash-Preview`, which the hub serves.
+The GitHub job builds `ci/Dockerfile` (bun, git, and the `opencode` CLI on `PATH`) and runs the sync inside that image with the runner network, so egress to the LLM Hub (`https://llm-server.llmhub.t-systems.net`) and Langfuse (`https://llmops.telekom.de`) is the runner's egress. `FORK_SYNC_CHEAP_MODEL` defaults to `ai-engineer/GLM-5.3-Flash`, which the hub serves.
 
 ## Consumer layout
 

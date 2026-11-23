@@ -53,7 +53,7 @@ on:
         description: Model id the LLM Hub serves (provider/model)
         required: false
         type: string
-        default: ai-engineer/GLM-5.3-Flash-Preview
+        default: ai-engineer/GLM-5.3-Flash
   workflow_call:
     inputs:
       upstream_tag:
@@ -77,7 +77,7 @@ on:
       fork_sync_cheap_model:
         required: false
         type: string
-        default: ai-engineer/GLM-5.3-Flash-Preview
+        default: ai-engineer/GLM-5.3-Flash
     secrets:
       PROJECT_ACCESS_TOKEN:
         required: true

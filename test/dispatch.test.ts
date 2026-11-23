@@ -27,7 +27,7 @@ test("classifyAgentFailure names a generic OpenCode stream crash", () => {
 test("classifyAgentFailure names hub transport decode errors", () => {
   const hint = classifyAgentFailure('Error: "upstream transport error: error decoding response body"')
   expect(hint).toContain("transport error")
-  expect(hint).toContain("GLM-5.3-Flash-Preview")
+  expect(hint).toContain("GLM-5.3-Flash")
 })
 
 test("classifyAgentFailure names an auto-rejected external_directory read", () => {
