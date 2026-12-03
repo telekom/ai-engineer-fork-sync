@@ -1,13 +1,12 @@
-# Publish @telekom/fork-sync to npmjs.com as a private (restricted) package.
+# Publish @telekom/fork-sync to npmjs.com as a public package.
 #
 #   - push tag `v*-aie`   -> npmjs.com stable release (e.g. v0.1.0-aie -> 0.1.0-aie, dist-tag "latest")
 #   - push tag `v*-test`  -> npmjs.com test release   (e.g. v0.1.0-test -> 0.1.0-test, dist-tag "test")
 #   - workflow_dispatch   -> npmjs.com test release of the package.json base version (dist-tag "test")
 #
 # Requires the repository secret NPM_TOKEN_AN: an npm access token with publish
-# rights on the @telekom scope. The package is published with access "restricted"
-# (publishConfig in package.json) so it stays private to the telekom org; never
-# pass --access public here.
+# rights on the @telekom scope. The package is published with access "public"
+# (publishConfig in package.json); public scoped packages are free on npmjs.com.
 
 name: npm publish
 
@@ -64,7 +63,7 @@ jobs:
           registry-url: https://registry.npmjs.org
           scope: "@telekom"
 
-      - name: Publish to npmjs.com (restricted)
+      - name: Publish to npmjs.com (public)
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN_AN }}
           VERSION: ${{ steps.ver.outputs.version }}
@@ -78,4 +77,4 @@ jobs:
             exit 0
           fi
           npm publish --tag "${CHANNEL}"
-          echo "published @telekom/fork-sync@${VERSION} (dist-tag: ${CHANNEL}, access: restricted)"
+          echo "published @telekom/fork-sync@${VERSION} (dist-tag: ${CHANNEL}, access: public)"
