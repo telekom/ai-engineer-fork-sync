@@ -1,9 +1,40 @@
 {
-  "name": "@aie/fork-sync",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@telekom/fork-sync",
+  "version": "0.1.0",
   "type": "module",
   "comment": "Shared AIE fork-sync engine. Each consumer repo owns patches + config; this package re-applies and verifies.",
+  "description": "Shared AIE fork-sync engine: re-applies and verifies AIE customizations onto pristine upstream tags.",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/telekom/ai-engineer-fork-sync.git"
+  },
+  "bugs": "https://github.com/telekom/ai-engineer-fork-sync/issues",
+  "homepage": "https://github.com/telekom/ai-engineer-fork-sync#readme",
+  "publishConfig": {
+    "access": "restricted",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "bin": {
+    "fork-sync": "./run.ts",
+    "fork-sync-reapply": "./run.ts",
+    "fork-sync-conformity": "./check-conformity.ts",
+    "fork-sync-review": "./review.ts",
+    "fork-sync-write-pr": "./write-pr.ts"
+  },
+  "files": [
+    ".env.example",
+    "agent/",
+    "agent-opencode.jsonc",
+    "check-conformity.ts",
+    "ci/",
+    "examples/",
+    "review.ts",
+    "run.ts",
+    "src/",
+    "whole-tree-gate.sh",
+    "write-pr.ts"
+  ],
   "scripts": {
     "reapply": "bun run run.ts",
     "conformity": "bun run check-conformity.ts",

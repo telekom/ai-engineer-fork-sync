@@ -79,6 +79,34 @@ and `job` (`reapply` or `review`).
 Until this folder is its own GitHub repository, leave `fork_sync_engine_repo`
 empty and keep an in-tree `script/fork-sync` copy (current `aie-opencode` job).
 
+## npm package (private)
+
+The engine is also published on npmjs.com as `@telekom/fork-sync`,
+**restricted to the telekom org** (never public). `.github/workflows/npm-publish.yml`
+
+- Push tag `vX.Y.Z-aie` -> npmjs.com stable release `X.Y.Z-aie` (dist-tag `latest`)
+- Push tag `vX.Y.Z-test` -> npmjs.com test release `X.Y.Z-test` (dist-tag `test`)
+- Manual workflow run -> try-out release `<base>-test` of the current `package.json` version
+
+Publishing needs the repository secret `NPM_TOKEN_AN` (npm token with publish
+rights on the `@telekom` scope). Access stays `restricted` via `publishConfig`
+in `package.json`; do not publish with `--access public`.
+
+Install from a machine with a telekom org npm account (or a read token):
+
+```bash
+npm config set @telekom:registry https://registry.npmjs.org/
+npm install @telekom/fork-sync          # dist-tag "latest"
+npm install @telekom/fork-sync@test     # try-out releases
+
+bunx @telekom/fork-sync                 # runs the re-apply engine (run.ts)
+bunx @telekom/fork-sync@0.1.0-aie       # pinned version
+```
+
+`bun install && bun run reapply` from a git clone still works unchanged;
+consumers that pin the engine by commit SHA (`FORK_SYNC_ENGINE_REF`) do not
+need the npm package.
+
 ## Safety
 
 - Never tag `vX.Y.Z-aie` from a dry-run.

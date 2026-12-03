@@ -1,3 +1,4 @@
+#!/usr/bin/env bun
 /**
  * After a successful re-apply: write the pull request body and create/update the GitHub pull request.
  * Does not tag releases. The workflow tags vX.Y.Z-test separately.

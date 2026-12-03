@@ -1,3 +1,4 @@
+#!/usr/bin/env bun
 /**
  * Advisory AI review after fork-sync re-apply.
  * Writes review.md, echoes summary to job log, posts a pull request comment. Always exits 0 on findings.

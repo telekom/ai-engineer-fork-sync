@@ -1,3 +1,4 @@
+#!/usr/bin/env bun
 import { mkdirSync } from "fs"
 import { join } from "path"
 import { loadLocalEnv } from "./src/local-env"

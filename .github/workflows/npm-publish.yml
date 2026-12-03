@@ -1,0 +1,81 @@
+# Publish @telekom/fork-sync to npmjs.com as a private (restricted) package.
+#
+#   - push tag `v*-aie`   -> npmjs.com stable release (e.g. v0.1.0-aie -> 0.1.0-aie, dist-tag "latest")
+#   - push tag `v*-test`  -> npmjs.com test release   (e.g. v0.1.0-test -> 0.1.0-test, dist-tag "test")
+#   - workflow_dispatch   -> npmjs.com test release of the package.json base version (dist-tag "test")
+#
+# Requires the repository secret NPM_TOKEN_AN: an npm access token with publish
+# rights on the @telekom scope. The package is published with access "restricted"
+# (publishConfig in package.json) so it stays private to the telekom org; never
+# pass --access public here.
+
+name: npm publish
+
+on:
+  push:
+    tags: ['v*-aie', 'v*-test']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version + channel
+        id: ver
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE=$(jq -r '.version' package.json)
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+            VERSION="${TAG#v}"
+          else
+            # Manual run: try-out release of the current base version.
+            VERSION="${BASE}-test"
+          fi
+          case "${VERSION}" in
+            *-aie) CHANNEL="latest" ;;
+            *)     CHANNEL="test" ;;
+          esac
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "channel=${CHANNEL}"  >> "$GITHUB_OUTPUT"
+          echo "Resolved version=${VERSION} channel=${CHANNEL}"
+
+      - name: Configure npm for npmjs.com (@telekom scope)
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+          scope: "@telekom"
+
+      - name: Publish to npmjs.com (restricted)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN_AN }}
+          VERSION: ${{ steps.ver.outputs.version }}
+          CHANNEL: ${{ steps.ver.outputs.channel }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm version "${VERSION}" --no-git-tag-version --allow-same-version
+          if npm view "@telekom/fork-sync@${VERSION}" version >/dev/null 2>&1; then
+            echo "already published @telekom/fork-sync@${VERSION} (dist-tag: ${CHANNEL})"
+            exit 0
+          fi
+          npm publish --tag "${CHANNEL}"
+          echo "published @telekom/fork-sync@${VERSION} (dist-tag: ${CHANNEL}, access: restricted)"

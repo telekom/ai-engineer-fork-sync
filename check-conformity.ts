@@ -1,3 +1,4 @@
+#!/usr/bin/env bun
 /**
  * Conformity gate: verify every patch's grep checks on FORK_SYNC_TREE.
  * Does not re-apply patches, does not run package tests, does not tag releases.
