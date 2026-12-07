@@ -1,0 +1,9 @@
+version = 1
+SPDX-PackageName = "aie-fork-sync"
+SPDX-PackageDownloadLocation = "https://github.com/telekom/ai-engineer-fork-sync"
+
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Deutsche Telekom AG"
+SPDX-License-Identifier = "Apache-2.0"
