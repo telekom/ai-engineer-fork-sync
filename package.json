@@ -2,6 +2,7 @@
   "name": "@aie/fork-sync",
   "version": "0.0.0",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "comment": "Shared AIE fork-sync engine. Each consumer repo owns patches + config; this package re-applies and verifies.",
   "scripts": {

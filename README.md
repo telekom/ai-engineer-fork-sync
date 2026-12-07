@@ -84,3 +84,9 @@ empty and keep an in-tree `script/fork-sync` copy (current `aie-opencode` job).
 - Never tag `vX.Y.Z-aie` from a dry-run.
 - Review branch `sync/X.Y.Z-aie` is not a distribution tag.
 - Try-out tag is `vX.Y.Z-test` only.
+
+## License
+
+Copyright 2026 Deutsche Telekom AG
+
+Licensed under the [Apache License, Version 2.0](LICENSE).
