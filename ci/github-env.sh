@@ -51,6 +51,55 @@ git_auth_url() {
   printf 'https://x-access-token:%s@%s' "$2" "${repo_path}"
 }
 
+# Public HTTPS URL for owner/repo (no credentials). Use FORK_SYNC_UPSTREAM_TOKEN for private upstreams.
+git_public_url() {
+  local repo_path
+  repo_path="$(github_repo_path "$1")"
+  printf 'https://%s' "${repo_path}"
+}
+
+# Read-only remote for the original upstream project. Origin stays the consumer fork.
+ensure_fork_sync_upstream_remote() {
+  local repo="${FORK_SYNC_UPSTREAM_REPO:-}"
+  local url
+  if [ -z "${repo}" ]; then
+    return 1
+  fi
+  if [ -n "${FORK_SYNC_UPSTREAM_TOKEN:-}" ]; then
+    url="$(git_auth_url "${repo}" "${FORK_SYNC_UPSTREAM_TOKEN}")"
+  else
+    url="$(git_public_url "${repo}")"
+  fi
+  if git remote get-url fork-sync-upstream >/dev/null 2>&1; then
+    git remote set-url fork-sync-upstream "${url}"
+  else
+    git remote add fork-sync-upstream "${url}"
+  fi
+  echo "Pristine upstream repository: ${repo}"
+  echo "Upstream remote: $(git remote get-url fork-sync-upstream | sed -E 's#://[^/@]+@#://#')"
+}
+
+# Fetch a pristine tag/commit into the local workspace only (never pushed to origin).
+fetch_pristine_upstream_ref() {
+  local ref="$1"
+  if [ -z "${ref}" ]; then
+    echo "fetch_pristine_upstream_ref: ref required" >&2
+    return 1
+  fi
+  if ! ensure_fork_sync_upstream_remote; then
+    echo "Set FORK_SYNC_UPSTREAM_REPO (owner/repo) to fetch pristine refs from the original project." >&2
+    return 1
+  fi
+  if git fetch --no-tags fork-sync-upstream "refs/tags/${ref}:refs/tags/${ref}" --force; then
+    return 0
+  fi
+  if git fetch --depth=1 --no-tags fork-sync-upstream "${ref}"; then
+    return 0
+  fi
+  echo "Could not fetch '${ref}' from ${FORK_SYNC_UPSTREAM_REPO}." >&2
+  return 1
+}
+
 git_ci_commit() {
   git -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
     -c user.name="github-actions[bot]" \

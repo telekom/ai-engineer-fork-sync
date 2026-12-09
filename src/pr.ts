@@ -87,7 +87,7 @@ export function renderPr(input: PrInput) {
   const fallbacks = input.results.filter((r) => r.how === "fallback")
   const title = `chore(fork-sync): re-apply AIE onto ${input.upstreamTag}`
   const lines = [
-    `AIE customizations re-applied onto \`${input.upstreamTag}\` from \`${input.repository}\`.`,
+    `AIE customizations re-applied onto pristine \`${input.upstreamTag}\` (pushed to \`${input.repository}\`).`,
     ``,
     `This pull request is for **review**. It is **not** a client release.`,
     `Do **not** create \`${input.upstreamTag}-aie\` until testers are happy.`,

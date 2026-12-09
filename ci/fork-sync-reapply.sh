@@ -25,7 +25,7 @@ case "${UPSTREAM_TAG}" in
     ;;
 esac
 
-# Consumer fork only. Never retarget origin at the original upstream project.
+# Origin = consumer fork (push target). Pristine UPSTREAM_TAG comes from FORK_SYNC_UPSTREAM_REPO.
 git remote set-url origin "$(git_auth_url "${GITHUB_REPOSITORY}" "${PROJECT_ACCESS_TOKEN}")"
 echo "Consumer repository: ${GITHUB_REPOSITORY}"
 echo "Origin: $(git remote get-url origin | sed -E 's#://[^/@]+@#://#')"
@@ -38,18 +38,30 @@ git rev-parse --verify "${AIE_REF}^{commit}" >/dev/null || { echo "AIE_REF='${AI
 TAG_NO_V="${UPSTREAM_TAG#v}"
 REVIEW_BRANCH="sync/${TAG_NO_V}-aie"
 BASE_REF=""
-if git rev-parse --verify "refs/tags/${UPSTREAM_TAG}^{commit}" >/dev/null 2>&1; then
+if [ -n "${FORK_SYNC_UPSTREAM_REPO:-}" ]; then
+  fetch_pristine_upstream_ref "${UPSTREAM_TAG}" || exit 1
+  if git rev-parse --verify "refs/tags/${UPSTREAM_TAG}^{commit}" >/dev/null 2>&1; then
+    BASE_REF="refs/tags/${UPSTREAM_TAG}"
+  else
+    BASE_REF="FETCH_HEAD"
+  fi
+elif git rev-parse --verify "refs/tags/${UPSTREAM_TAG}^{commit}" >/dev/null 2>&1; then
   BASE_REF="refs/tags/${UPSTREAM_TAG}"
 elif git rev-parse --verify "${UPSTREAM_TAG}^{commit}" >/dev/null 2>&1; then
   BASE_REF="${UPSTREAM_TAG}"
 else
   echo "UPSTREAM_TAG='${UPSTREAM_TAG}' is not on ${GITHUB_REPOSITORY}."
-  echo "This job only uses tags/commits that already exist on the consumer fork."
-  echo "It does not clone or fetch the original upstream repository."
+  echo "Set FORK_SYNC_UPSTREAM_REPO to the original project (owner/repo) to fetch the pristine tag."
   exit 1
 fi
+if [ -n "${FORK_SYNC_UPSTREAM_REPO:-}" ]; then
+  PREV_UPSTREAM="${FORK_SYNC_PREVIOUS_UPSTREAM_TAG:-${AIE_REF%-aie}}"
+  if [ -n "${PREV_UPSTREAM}" ] && [ "${PREV_UPSTREAM}" != "${UPSTREAM_TAG}" ]; then
+    fetch_pristine_upstream_ref "${PREV_UPSTREAM}" || true
+  fi
+fi
 echo "Review branch will be: ${REVIEW_BRANCH}"
-echo "Base ref on fork: ${BASE_REF}"
+echo "Base ref: ${BASE_REF}"
 echo "AIE file source (AIE_REF): ${AIE_REF}"
 echo "Model: ${FORK_SYNC_CHEAP_MODEL}"
 echo "Actor: ${GITHUB_ACTOR:-unknown} run=${GITHUB_RUN_ID:-local} job=${GITHUB_JOB:-local}"

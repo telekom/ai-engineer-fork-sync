@@ -17,7 +17,8 @@ test -n "${PROJECT_ACCESS_TOKEN:-}" || { echo "Set PROJECT_ACCESS_TOKEN"; exit 1
 test -n "${GITHUB_REPOSITORY:-}" || { echo "GITHUB_REPOSITORY is required (owner/repo)"; exit 1; }
 
 git remote set-url origin "$(git_auth_url "${GITHUB_REPOSITORY}" "${PROJECT_ACCESS_TOKEN}")"
-git fetch --tags --force
+echo "Consumer repository: ${GITHUB_REPOSITORY}"
+git fetch --tags --force origin
 git fetch origin "${AIE_REF}" --prune || true
 git fetch origin "${FORK_SYNC_TOOLING_REF}" --depth=1 || true
 command -v opencode >/dev/null || { echo "opencode CLI missing"; exit 1; }
@@ -26,6 +27,15 @@ TAG_NO_V="${UPSTREAM_TAG#v}"
 REVIEW_BRANCH="sync/${TAG_NO_V}-aie"
 git checkout "${REVIEW_BRANCH}"
 echo "Review branch: ${REVIEW_BRANCH}"
+
+# Local pristine tags for upstream-delta (workspace only; not pushed).
+if [ -n "${FORK_SYNC_UPSTREAM_REPO:-}" ]; then
+  fetch_pristine_upstream_ref "${UPSTREAM_TAG}" || true
+  PREV_UPSTREAM="${FORK_SYNC_PREVIOUS_UPSTREAM_TAG:-${AIE_REF%-aie}}"
+  if [ -n "${PREV_UPSTREAM}" ] && [ "${PREV_UPSTREAM}" != "${UPSTREAM_TAG}" ]; then
+    fetch_pristine_upstream_ref "${PREV_UPSTREAM}" || true
+  fi
+fi
 
 if [ -n "${FORK_SYNC_ENGINE_REPO}" ]; then
   require_pinned_engine_sha

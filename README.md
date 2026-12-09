@@ -45,12 +45,11 @@ UPSTREAM_TAG=v1.18.21 AIE_REF=v1.18.10-aie REVIEW_BRANCH=sync/1.18.21-aie \
 
 ## GitHub Actions
 
-Consumers call the reusable workflow. It force-pushes `sync/<version>-aie` on
-the consumer fork and opens a draft pull request. It does **not** create tags.
-`UPSTREAM_TAG` must already exist on that fork (tag or commit); the job never
-fetches the original upstream remote. Set `installKind: "vsix"` /
-`genericPackage` or `installKind: "source"` so the PR tells testers how to try
-the review branch.
+Consumers call the reusable workflow. It fetches the pristine `UPSTREAM_TAG`
+from `fork_sync_upstream_repo` (the original project), force-pushes
+`sync/<version>-aie` on the **consumer fork**, and opens a draft pull request.
+It does **not** create tags. Set `installKind: "vsix"` / `genericPackage` or
+`installKind: "source"` so the PR tells testers how to try the review branch.
 
 ```yaml
 jobs:
@@ -59,6 +58,7 @@ jobs:
     with:
       upstream_tag: v1.18.18
       aie_ref: v1.18.10-aie
+      fork_sync_upstream_repo: <original-org>/<original-repo>
       fork_sync_engine_repo: <org>/aie-fork-sync
       fork_sync_engine_ref: <pinned-sha>
     secrets:
@@ -69,7 +69,8 @@ jobs:
 ```
 
 `PROJECT_ACCESS_TOKEN` is a PAT or GitHub App token that can push the review
-branch and open a draft pull request on the consumer fork.
+branch and open a draft pull request on the consumer fork. Public upstreams
+need no token; private upstreams can pass optional `FORK_SYNC_UPSTREAM_TOKEN`.
 
 Manual run: Actions → Fork sync → Run workflow. Set `upstream_tag`, `aie_ref`,
 and `job` (`reapply` or `review`).
@@ -82,6 +83,7 @@ empty and keep an in-tree `script/fork-sync` copy (current `aie-opencode` job).
 - Never tag `vX.Y.Z-aie` from a dry-run.
 - Review branch `sync/X.Y.Z-aie` is not a distribution tag.
 - This job does not create tags.
+- Push target is the consumer fork only; pristine tags are read from the upstream repo.
 
 ## Licensing
 
