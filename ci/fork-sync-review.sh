@@ -31,9 +31,10 @@ echo "Review branch: ${REVIEW_BRANCH}"
 # Local pristine tags for upstream-delta (workspace only; not pushed).
 if [ -n "${FORK_SYNC_UPSTREAM_REPO:-}" ]; then
   fetch_pristine_upstream_ref "${UPSTREAM_TAG}" || true
-  PREV_UPSTREAM="${FORK_SYNC_PREVIOUS_UPSTREAM_TAG:-${AIE_REF%-aie}}"
+  PREV_UPSTREAM="$(guess_previous_upstream_tag)"
   if [ -n "${PREV_UPSTREAM}" ] && [ "${PREV_UPSTREAM}" != "${UPSTREAM_TAG}" ]; then
-    fetch_pristine_upstream_ref "${PREV_UPSTREAM}" || true
+    echo "Previous pristine tag (for upstream-delta): ${PREV_UPSTREAM}"
+    fetch_pristine_upstream_ref "${PREV_UPSTREAM}" || echo "Optional previous tag '${PREV_UPSTREAM}' not on upstream; upstream-delta may be limited."
   fi
 fi
 

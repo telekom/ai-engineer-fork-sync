@@ -65,7 +65,8 @@ export type UpstreamDeltaScanResult = {
 export function resolvePreviousUpstreamTag(aieRef: string, override?: string) {
   const fromEnv = override?.trim() || process.env.FORK_SYNC_PREVIOUS_UPSTREAM_TAG?.trim()
   if (fromEnv) return fromEnv
-  return aieRef.replace(/-aie$/, "")
+  // v1.18.10-aie -> v1.18.10; v3.72.0-3-aie -> v3.72.0
+  return aieRef.replace(/(-\d+)?-aie$/, "")
 }
 
 function mergeAllowlist(extra?: string[]) {

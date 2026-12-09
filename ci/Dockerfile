@@ -10,6 +10,7 @@ ENV CI=true
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     git \
+    git-lfs \
     curl \
     ca-certificates \
     unzip \
@@ -20,6 +21,7 @@ RUN apt-get update \
     g++ \
     python3 \
   && rm -rf /var/lib/apt/lists/* \
+  && git lfs install --system \
   && git config --global --add safe.directory '*'
 
 ARG OPENCODE_CLI_VERSION=1.17.20

@@ -90,14 +90,28 @@ fetch_pristine_upstream_ref() {
     echo "Set FORK_SYNC_UPSTREAM_REPO (owner/repo) to fetch pristine refs from the original project." >&2
     return 1
   fi
-  if git fetch --no-tags fork-sync-upstream "refs/tags/${ref}:refs/tags/${ref}" --force; then
+  if GIT_LFS_SKIP_SMUDGE=1 git fetch --no-tags fork-sync-upstream "refs/tags/${ref}:refs/tags/${ref}" --force; then
     return 0
   fi
-  if git fetch --depth=1 --no-tags fork-sync-upstream "${ref}"; then
+  if GIT_LFS_SKIP_SMUDGE=1 git fetch --depth=1 --no-tags fork-sync-upstream "${ref}"; then
     return 0
   fi
   echo "Could not fetch '${ref}' from ${FORK_SYNC_UPSTREAM_REPO}." >&2
   return 1
+}
+
+# v1.18.10-aie -> v1.18.10; v3.72.0-3-aie -> v3.72.0 (drop AIE build suffix too).
+guess_previous_upstream_tag() {
+  if [ -n "${FORK_SYNC_PREVIOUS_UPSTREAM_TAG:-}" ]; then
+    printf '%s' "${FORK_SYNC_PREVIOUS_UPSTREAM_TAG}"
+    return 0
+  fi
+  local ref="${AIE_REF:-}"
+  ref="${ref%-aie}"
+  if [[ "${ref}" =~ ^(.*)-[0-9]+$ ]]; then
+    ref="${BASH_REMATCH[1]}"
+  fi
+  printf '%s' "${ref}"
 }
 
 git_ci_commit() {

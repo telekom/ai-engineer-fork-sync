@@ -55,9 +55,10 @@ else
   exit 1
 fi
 if [ -n "${FORK_SYNC_UPSTREAM_REPO:-}" ]; then
-  PREV_UPSTREAM="${FORK_SYNC_PREVIOUS_UPSTREAM_TAG:-${AIE_REF%-aie}}"
+  PREV_UPSTREAM="$(guess_previous_upstream_tag)"
   if [ -n "${PREV_UPSTREAM}" ] && [ "${PREV_UPSTREAM}" != "${UPSTREAM_TAG}" ]; then
-    fetch_pristine_upstream_ref "${PREV_UPSTREAM}" || true
+    echo "Previous pristine tag (for upstream-delta): ${PREV_UPSTREAM}"
+    fetch_pristine_upstream_ref "${PREV_UPSTREAM}" || echo "Optional previous tag '${PREV_UPSTREAM}' not on upstream; upstream-delta may be limited."
   fi
 fi
 echo "Review branch will be: ${REVIEW_BRANCH}"
@@ -116,7 +117,8 @@ echo "WARNING: Do NOT create v${TAG_NO_V}-aie from this job - that auto-distribu
 echo "On success this job force-pushes ${REVIEW_BRANCH} and opens a draft pull request."
 echo "This job does not create or push any tags."
 
-git checkout -B "${REVIEW_BRANCH}" "${BASE_REF}"
+# Skip LFS blobs (demo assets etc.); patches only need the git tree.
+GIT_LFS_SKIP_SMUDGE=1 git checkout -B "${REVIEW_BRANCH}" "${BASE_REF}"
 
 if [ -n "${FORK_SYNC_ENGINE_REPO}" ]; then
   require_pinned_engine_sha

@@ -52,8 +52,10 @@ function fixtureDeltaRepo() {
   return root
 }
 
-test("resolvePreviousUpstreamTag strips -aie from AIE_REF", () => {
+test("resolvePreviousUpstreamTag strips -aie and optional AIE build suffix", () => {
   expect(resolvePreviousUpstreamTag("v1.18.10-aie")).toBe("v1.18.10")
+  expect(resolvePreviousUpstreamTag("v3.72.0-3-aie")).toBe("v3.72.0")
+  expect(resolvePreviousUpstreamTag("v3.98.2-1-aie")).toBe("v3.98.2")
   expect(resolvePreviousUpstreamTag("v1.18.10-aie", "v1.18.8")).toBe("v1.18.8")
 })
 
