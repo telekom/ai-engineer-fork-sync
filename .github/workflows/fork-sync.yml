@@ -124,18 +124,24 @@ jobs:
       - name: Re-apply AIE patches
         run: |
           set -euo pipefail
-          workflow_ref="${GITHUB_WORKFLOW_REF:?}"
-          without_git_ref="${workflow_ref%@*}"
-          engine_repo="${without_git_ref%%/.github/*}"
-          engine_git_ref="${workflow_ref##*@}"
+          # Prefer the consumer pin. GITHUB_WORKFLOW_REF is the *caller* when this
+          # reusable workflow is invoked, so parsing it clones zoocode (and LFS).
+          engine_repo="${FORK_SYNC_ENGINE_REPO:-}"
+          engine_git_ref="${FORK_SYNC_ENGINE_REF:-}"
+          if [ -z "${engine_repo}" ] || [ -z "${engine_git_ref}" ]; then
+            workflow_ref="${GITHUB_WORKFLOW_REF:?}"
+            without_git_ref="${workflow_ref%@*}"
+            engine_repo="${without_git_ref%%/.github/*}"
+            engine_git_ref="${workflow_ref##*@}"
+          fi
           host="${GITHUB_SERVER_URL#https://}"
           host="${host#http://}"
           host="${host%/}"
           dest="/tmp/aie-fork-sync-ci"
           rm -rf "${dest}"
-          git clone --depth=1 "https://x-access-token:${PROJECT_ACCESS_TOKEN}@${host}/${engine_repo}.git" "${dest}"
+          GIT_LFS_SKIP_SMUDGE=1 git clone --depth=1 "https://x-access-token:${PROJECT_ACCESS_TOKEN}@${host}/${engine_repo}.git" "${dest}"
           git -C "${dest}" fetch --depth=1 origin "${engine_git_ref}"
-          git -C "${dest}" checkout --force FETCH_HEAD
+          GIT_LFS_SKIP_SMUDGE=1 git -C "${dest}" checkout --force FETCH_HEAD
           bash "${dest}/ci/fork-sync-reapply.sh"
       - uses: actions/upload-artifact@v6
         if: always()
@@ -180,18 +186,24 @@ jobs:
       - name: Review sync branch
         run: |
           set -euo pipefail
-          workflow_ref="${GITHUB_WORKFLOW_REF:?}"
-          without_git_ref="${workflow_ref%@*}"
-          engine_repo="${without_git_ref%%/.github/*}"
-          engine_git_ref="${workflow_ref##*@}"
+          # Prefer the consumer pin. GITHUB_WORKFLOW_REF is the *caller* when this
+          # reusable workflow is invoked, so parsing it clones zoocode (and LFS).
+          engine_repo="${FORK_SYNC_ENGINE_REPO:-}"
+          engine_git_ref="${FORK_SYNC_ENGINE_REF:-}"
+          if [ -z "${engine_repo}" ] || [ -z "${engine_git_ref}" ]; then
+            workflow_ref="${GITHUB_WORKFLOW_REF:?}"
+            without_git_ref="${workflow_ref%@*}"
+            engine_repo="${without_git_ref%%/.github/*}"
+            engine_git_ref="${workflow_ref##*@}"
+          fi
           host="${GITHUB_SERVER_URL#https://}"
           host="${host#http://}"
           host="${host%/}"
           dest="/tmp/aie-fork-sync-ci"
           rm -rf "${dest}"
-          git clone --depth=1 "https://x-access-token:${PROJECT_ACCESS_TOKEN}@${host}/${engine_repo}.git" "${dest}"
+          GIT_LFS_SKIP_SMUDGE=1 git clone --depth=1 "https://x-access-token:${PROJECT_ACCESS_TOKEN}@${host}/${engine_repo}.git" "${dest}"
           git -C "${dest}" fetch --depth=1 origin "${engine_git_ref}"
-          git -C "${dest}" checkout --force FETCH_HEAD
+          GIT_LFS_SKIP_SMUDGE=1 git -C "${dest}" checkout --force FETCH_HEAD
           bash "${dest}/ci/fork-sync-review.sh"
       - uses: actions/upload-artifact@v6
         if: always()
