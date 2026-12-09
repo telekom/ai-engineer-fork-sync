@@ -13,9 +13,8 @@
 #         PROJECT_ACCESS_TOKEN: ${{ secrets.PROJECT_ACCESS_TOKEN }}
 #         AIE_API_KEY: ${{ secrets.AIE_API_KEY }}
 #
-# PROJECT_ACCESS_TOKEN must be able to push branches and tags and open pull
-# requests. A workflow GITHUB_TOKEN push does not start other workflows, so the
-# try-out tag is pushed with this token.
+# PROJECT_ACCESS_TOKEN must be able to push branches and open pull requests on
+# the consumer fork. This workflow does not create tags.
 #
 # Do NOT create a vX.Y.Z-aie tag from this workflow.
 name: Fork sync
@@ -24,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       upstream_tag:
-        description: Pristine upstream tag (for example v1.18.18)
+        description: Pristine tag or commit already on the consumer fork (for example v1.18.18)
         required: true
         type: string
       aie_ref:

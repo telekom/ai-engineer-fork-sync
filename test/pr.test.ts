@@ -7,7 +7,6 @@ import {
   parseSecurityDiscussionId,
   renderPr,
   securityDiscussionMarker,
-  testPackageName,
   upsertPullRequest,
   upsertPullRequestComment,
   upsertSecurityDiscussions,
@@ -15,10 +14,9 @@ import {
 
 const repository = "acme/opencode"
 
-test("renderPr describes the try-out package and does not mention a client -aie tag as done", () => {
+test("renderPr describes the review branch and does not create or advertise tags", () => {
   const pr = renderPr({
     upstreamTag: "v1.18.18",
-    testTag: "v1.18.18-test",
     reviewBranch: "sync/1.18.18-aie",
     targetBranch: "aie",
     aieRef: "v1.18.10-aie",
@@ -47,25 +45,23 @@ test("renderPr describes the try-out package and does not mention a client -aie 
       },
     ],
   })
-  expect(testPackageName("v1.18.18-test")).toBe("1.18.18-test")
-  expect(pr.title).toContain("v1.18.18")
-  expect(pr.title).toContain("v1.18.18-test")
-  expect(pr.body).toContain("@aie/opencode@1.18.18-test")
-  expect(pr.body).toContain("dist-tag **test**")
-  expect(pr.body).toContain("npm config set @aie:registry https://npm.pkg.github.com")
-  expect(pr.body).toContain('//npm.pkg.github.com/:_authToken="YOUR_GITHUB_TOKEN"')
+  expect(pr.title).toBe("chore(fork-sync): re-apply AIE onto v1.18.18")
+  expect(pr.title).not.toContain("-test")
+  expect(pr.body).toContain("acme/opencode")
+  expect(pr.body).toContain("git checkout sync/1.18.18-aie")
+  expect(pr.body).toContain("does **not** create tags")
   expect(pr.body).toContain("fallback (copied, not agent)")
   expect(pr.body).toContain("Do **not** create `v1.18.18-aie`")
   expect(pr.body).toContain("sync/1.18.18-aie")
-  expect(pr.body).toContain("This pull request is for **review and tester install**")
-  expect(pr.body).toContain("the pull request")
+  expect(pr.body).toContain("This pull request is for **review**")
+  expect(pr.body).not.toContain("v1.18.18-test")
+  expect(pr.body).not.toContain("dist-tag")
   expect(pr.body.toLowerCase()).not.toContain("gitlab")
 })
 
-test("renderPr for vsix tells testers to download the GitHub Release, not npmjs", () => {
+test("renderPr for vsix points at the review branch, not a release tag", () => {
   const pr = renderPr({
     upstreamTag: "v3.80.1",
-    testTag: "v3.80.1-test",
     reviewBranch: "sync/3.80.1-aie",
     targetBranch: "aie",
     aieRef: "v3.72.0-1-aie",
@@ -89,23 +85,21 @@ test("renderPr for vsix tells testers to download the GitHub Release, not npmjs"
       },
     ],
   })
-  expect(pr.body).toContain(
-    "https://github.com/acme/zoo/releases/download/v3.80.1-test/zoo-code-3.80.1-test.vsix",
-  )
-  expect(pr.body).toContain("GitHub Release `v3.80.1-test`")
-  expect(pr.body).toContain("Authorization: Bearer YOUR_GITHUB_TOKEN")
-  expect(pr.body).toContain("code --install-extension zoo-code-3.80.1-test.vsix")
+  expect(pr.body).toContain("git checkout sync/3.80.1-aie")
+  expect(pr.body).toContain("zoocode-aie")
+  expect(pr.body).toContain("does **not** create tags or GitHub Releases")
   expect(pr.body).toContain("**not** an npm package")
   expect(pr.body).toContain("registry.npmjs.org")
+  expect(pr.body).not.toContain("releases/download")
+  expect(pr.body).not.toContain("v3.80.1-test")
   expect(pr.body).not.toContain("npm install -g")
   expect(pr.body).not.toContain("npm.pkg.github.com")
   expect(pr.body.toLowerCase()).not.toContain("gitlab")
 })
 
-test("renderPr for source tells testers to run from git, not npmjs", () => {
+test("renderPr for source tells testers to run from the review branch, not npmjs", () => {
   const pr = renderPr({
     upstreamTag: "v7.6.0",
-    testTag: "v7.6.0-test",
     reviewBranch: "sync/7.6.0-aie",
     targetBranch: "aie",
     aieRef: "origin/aie",
@@ -120,8 +114,8 @@ test("renderPr for source tells testers to run from git, not npmjs", () => {
     installKind: "source",
     installNotes: "Do not install kilocode.kilo-code from the VS Code Marketplace — that is upstream.",
     installCommands: [
-      "git fetch origin tag $TEST_TAG",
-      "git checkout $TEST_TAG",
+      "git fetch origin $REVIEW_BRANCH",
+      "git checkout $REVIEW_BRANCH",
       "bun install",
       "bun run extension",
       "bun --cwd packages/opencode run dev",
@@ -136,12 +130,12 @@ test("renderPr for source tells testers to run from git, not npmjs", () => {
       },
     ],
   })
-  expect(pr.body).toContain("git checkout v7.6.0-test")
+  expect(pr.body).toContain("git checkout sync/7.6.0-aie")
   expect(pr.body).toContain("bun run extension")
   expect(pr.body).toContain("bun --cwd packages/opencode run dev")
   expect(pr.body).toContain("kilocode.kilo-code")
   expect(pr.body).toContain("`npm install -g @kilocode/cli` looks up registry.npmjs.org")
-  expect(pr.body).toContain("GitHub Packages")
+  expect(pr.body).not.toContain("v7.6.0-test")
   expect(pr.body).not.toContain("npm install -g @kilocode/cli@")
   expect(pr.body).not.toContain("npm.pkg.github.com")
   expect(pr.body).not.toContain("releases/download")

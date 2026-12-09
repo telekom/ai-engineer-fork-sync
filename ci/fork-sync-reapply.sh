@@ -25,16 +25,31 @@ case "${UPSTREAM_TAG}" in
     ;;
 esac
 
+# Consumer fork only. Never retarget origin at the original upstream project.
 git remote set-url origin "$(git_auth_url "${GITHUB_REPOSITORY}" "${PROJECT_ACCESS_TOKEN}")"
-git fetch --tags --force
+echo "Consumer repository: ${GITHUB_REPOSITORY}"
+echo "Origin: $(git remote get-url origin | sed -E 's#://[^/@]+@#://#')"
+git fetch --tags --force origin
 git fetch origin "${AIE_REF}" --prune || true
 git fetch origin "${FORK_SYNC_TOOLING_REF}" --depth=1 || true
 command -v opencode >/dev/null || { echo "opencode CLI missing - install opencode-ai before this job"; exit 1; }
-git rev-parse --verify "${AIE_REF}^{commit}" >/dev/null || { echo "AIE_REF='${AIE_REF}' is not a known commit/tag"; exit 1; }
+git rev-parse --verify "${AIE_REF}^{commit}" >/dev/null || { echo "AIE_REF='${AIE_REF}' is not a known commit/tag on ${GITHUB_REPOSITORY}"; exit 1; }
 
 TAG_NO_V="${UPSTREAM_TAG#v}"
 REVIEW_BRANCH="sync/${TAG_NO_V}-aie"
+BASE_REF=""
+if git rev-parse --verify "refs/tags/${UPSTREAM_TAG}^{commit}" >/dev/null 2>&1; then
+  BASE_REF="refs/tags/${UPSTREAM_TAG}"
+elif git rev-parse --verify "${UPSTREAM_TAG}^{commit}" >/dev/null 2>&1; then
+  BASE_REF="${UPSTREAM_TAG}"
+else
+  echo "UPSTREAM_TAG='${UPSTREAM_TAG}' is not on ${GITHUB_REPOSITORY}."
+  echo "This job only uses tags/commits that already exist on the consumer fork."
+  echo "It does not clone or fetch the original upstream repository."
+  exit 1
+fi
 echo "Review branch will be: ${REVIEW_BRANCH}"
+echo "Base ref on fork: ${BASE_REF}"
 echo "AIE file source (AIE_REF): ${AIE_REF}"
 echo "Model: ${FORK_SYNC_CHEAP_MODEL}"
 echo "Actor: ${GITHUB_ACTOR:-unknown} run=${GITHUB_RUN_ID:-local} job=${GITHUB_JOB:-local}"
@@ -85,10 +100,11 @@ if [ -n "${LANGFUSE_SECRET_KEY:-}" ] && [ -n "${LANGFUSE_PUBLIC_KEY:-}" ]; then
 else
   echo "Langfuse: keys missing — set LANGFUSE_SECRET_KEY and LANGFUSE_PUBLIC_KEY"
 fi
-echo "WARNING: Do NOT tag v${TAG_NO_V}-aie from this job - that auto-distributes to clients."
-echo "On success this job tags v${TAG_NO_V}-test and opens a draft pull request."
+echo "WARNING: Do NOT create v${TAG_NO_V}-aie from this job - that auto-distributes to clients."
+echo "On success this job force-pushes ${REVIEW_BRANCH} and opens a draft pull request."
+echo "This job does not create or push any tags."
 
-git checkout -B "${REVIEW_BRANCH}" "tags/${UPSTREAM_TAG}"
+git checkout -B "${REVIEW_BRANCH}" "${BASE_REF}"
 
 if [ -n "${FORK_SYNC_ENGINE_REPO}" ]; then
   require_pinned_engine_sha
@@ -172,41 +188,13 @@ elif [ -x ./script/fork-sync/whole-tree-gate.sh ]; then
 fi
 
 if [ "${CONFORM_RC}" -ne 0 ]; then
-  echo "Conformity failed — not tagging a try-out and not opening a pull request"
+  echo "Conformity failed — not opening a pull request"
   exit "${CONFORM_RC}"
 fi
 
-TEST_TAG="v${TAG_NO_V}-test"
-case "${TEST_TAG}" in
-  *-aie|*-aie.*)
-    echo "Refusing to create distribution tag ${TEST_TAG}"
-    exit 1
-    ;;
-esac
-git tag -f "${TEST_TAG}"
-git push --no-verify --force origin "refs/tags/${TEST_TAG}"
-echo "Pushed try-out tag ${TEST_TAG}."
-
-sleep 5
-TEST_TAG_SHA=$(git rev-parse "refs/tags/${TEST_TAG}^{commit}")
-API="$(github_api)"
-RUNS=$(curl --silent --show-error \
-  --header "Authorization: Bearer ${PROJECT_ACCESS_TOKEN}" \
-  --header "Accept: application/vnd.github+json" \
-  --header "X-GitHub-Api-Version: 2022-11-28" \
-  "${API}/repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${TEST_TAG_SHA}&per_page=5")
-COUNT=$(printf '%s' "${RUNS}" | jq -r '.total_count // 0')
-if [ -n "${COUNT}" ] && [ "${COUNT}" != "0" ] && [ "${COUNT}" != "null" ]; then
-  echo "Workflow runs already started for ${TEST_TAG}."
-  printf '%s' "${RUNS}" | jq -r '.workflow_runs[:3][] | "Run \(.id): \(.html_url)"'
-else
-  echo "No workflow run yet for ${TEST_TAG}."
-  echo "A tag push with PROJECT_ACCESS_TOKEN starts workflows that listen for v*-test tags."
-  echo "The default GITHUB_TOKEN does not start other workflows."
-fi
 echo "Do NOT create tag v${TAG_NO_V}-aie until testers are happy."
 
-REVIEW_BRANCH="${REVIEW_BRANCH}" TEST_TAG="${TEST_TAG}" CONFORMITY="PASS" \
+REVIEW_BRANCH="${REVIEW_BRANCH}" CONFORMITY="PASS" \
   UPSTREAM_TAG="${UPSTREAM_TAG}" AIE_REF="${AIE_REF}" \
   bun run "${ENGINE_DIR}/write-pr.ts"
 

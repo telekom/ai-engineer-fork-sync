@@ -45,12 +45,12 @@ UPSTREAM_TAG=v1.18.21 AIE_REF=v1.18.10-aie REVIEW_BRANCH=sync/1.18.21-aie \
 
 ## GitHub Actions
 
-Consumers call the reusable workflow. Try-out publish workflows in the consumer
-should run on `v*-test` tags (`build_test_package` / `publish_test` for npm;
-`build_package` / `publish_test` for a VSIX). Set `installKind: "vsix"` and
-`genericPackage` when the try-out is a GitHub Release VSIX. Set
-`installKind: "source"` (optional `installNotes` / `installCommands`) when
-testers must check out the tag and run from source — not npm.
+Consumers call the reusable workflow. It force-pushes `sync/<version>-aie` on
+the consumer fork and opens a draft pull request. It does **not** create tags.
+`UPSTREAM_TAG` must already exist on that fork (tag or commit); the job never
+fetches the original upstream remote. Set `installKind: "vsix"` /
+`genericPackage` or `installKind: "source"` so the PR tells testers how to try
+the review branch.
 
 ```yaml
 jobs:
@@ -69,9 +69,7 @@ jobs:
 ```
 
 `PROJECT_ACCESS_TOKEN` is a PAT or GitHub App token that can push the review
-branch, push the `v*-test` tag, and open a draft pull request. Pushing that tag
-with the workflow's default `GITHUB_TOKEN` does not start the consumer's publish
-workflow.
+branch and open a draft pull request on the consumer fork.
 
 Manual run: Actions → Fork sync → Run workflow. Set `upstream_tag`, `aie_ref`,
 and `job` (`reapply` or `review`).
@@ -83,7 +81,7 @@ empty and keep an in-tree `script/fork-sync` copy (current `aie-opencode` job).
 
 - Never tag `vX.Y.Z-aie` from a dry-run.
 - Review branch `sync/X.Y.Z-aie` is not a distribution tag.
-- Try-out tag is `vX.Y.Z-test` only.
+- This job does not create tags.
 
 ## Licensing
 

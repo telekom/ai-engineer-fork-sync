@@ -22,7 +22,7 @@ export function renderReport({ tag, drift, results }: ReportInput): string {
   for (const m of drift.missing) lines.push(`- missing pattern: \`${m.pattern}\` (patch ${m.id})`)
   for (const u of drift.uncovered) lines.push(`- uncovered marker \`${u.marker}\` in \`${u.file}\``)
   lines.push("", "## Next step", "")
-  lines.push("CI opens a draft pull request and tags `vX.Y.Z-test` (try-out package, not clients).")
+  lines.push("CI force-pushes the sync branch and opens a draft pull request. It does not create tags.")
   lines.push("Do not create `vX.Y.Z-aie` until testers are happy.")
   return lines.join("\n") + "\n"
 }

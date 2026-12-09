@@ -20,7 +20,7 @@ The legacy `aie-strive` provider and `AIE_PROJECT_ID` gated endpoint must stay a
 
 ## R5 — GitHub Actions shape
 
-GitHub Actions stays CLI-only: no electron/tauri build paths. The `v*-test` try-out publish path must remain distinct from client `v*-aie` distribution.
+GitHub Actions stays CLI-only: no electron/tauri build paths. Client `v*-aie` distribution tags must stay manual and distinct from review branches.
 
 ## R6 — Offline CI vendors
 

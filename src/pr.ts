@@ -2,7 +2,6 @@ import type { ReapplyHow, ReapplyResult } from "./reapply"
 
 export type PrInput = {
   upstreamTag: string
-  testTag: string
   reviewBranch: string
   targetBranch: string
   aieRef: string
@@ -21,10 +20,6 @@ export type PrInput = {
   installCommands?: string[]
 }
 
-export function testPackageName(tag: string) {
-  return tag.replace(/^v/, "")
-}
-
 export function githubServerHost() {
   const raw = process.env.GITHUB_SERVER_URL ?? "https://github.com"
   return raw.replace(/^https?:\/\//, "").replace(/\/$/, "")
@@ -37,43 +32,38 @@ export function githubApiContext() {
   return { apiBase, repository, token, ready: Boolean(repository && token) }
 }
 
-function expandInstallLine(line: string, input: PrInput, version: string) {
+function expandInstallLine(line: string, input: PrInput) {
   return line
-    .replaceAll("$TEST_TAG", input.testTag)
     .replaceAll("$REVIEW_BRANCH", input.reviewBranch)
-    .replaceAll("$VERSION", version)
     .replaceAll("$PACKAGE_NAME", input.packageName)
 }
 
-function tryOutSection(input: PrInput, version: string) {
+function tryOutSection(input: PrInput) {
+  const checkout = [
+    `git fetch origin ${input.reviewBranch}`,
+    `git checkout ${input.reviewBranch}`,
+  ]
   if (input.installKind === "vsix") {
     const generic = input.genericPackage ?? input.packageName
-    const vsixName = `${input.packageName}-${version}.vsix`
-    const url = `https://${input.serverHost}/${input.repository}/releases/download/${input.testTag}/${encodeURIComponent(vsixName)}`
     return [
-      `Automation tagged \`${input.testTag}\`. That starts the release workflow`,
-      `and uploads \`${vsixName}\` to GitHub Release \`${input.testTag}\` (package \`${generic}\`).`,
+      `This job force-pushes \`${input.reviewBranch}\` on \`${input.repository}\` only.`,
+      `It does **not** create tags or GitHub Releases. Build/publish the VSIX (\`${generic}\`) from that branch when ready.`,
       ``,
       `This is **not** an npm package. \`npm install ${input.packageName}\` looks up registry.npmjs.org.`,
       ``,
       "```bash",
-      `curl -L \\`,
-      `  -H "Authorization: Bearer YOUR_GITHUB_TOKEN" \\`,
-      `  -H "Accept: application/octet-stream" \\`,
-      `  -o ${vsixName} \\`,
-      `  "${url}"`,
-      `code --install-extension ${vsixName}`,
+      ...checkout,
       "```",
     ]
   }
   if (input.installKind === "source") {
     const commands = (input.installCommands ?? [
-      "git fetch origin tag $TEST_TAG",
-      "git checkout $TEST_TAG",
-    ]).map((line) => expandInstallLine(line, input, version))
+      "git fetch origin $REVIEW_BRANCH",
+      "git checkout $REVIEW_BRANCH",
+    ]).map((line) => expandInstallLine(line, input))
     return [
-      `Automation tagged \`${input.testTag}\`. That tag is for review only — there is no npm`,
-      `or GitHub Packages publish.`,
+      `This job force-pushes \`${input.reviewBranch}\` on \`${input.repository}\` only.`,
+      `It does **not** create tags. There is no npm or GitHub Packages publish from this job.`,
       ``,
       `This is **not** an npm package. \`npm install -g ${input.packageName}\` looks up registry.npmjs.org.`,
       ...(input.installNotes ? ["", input.installNotes] : []),
@@ -84,30 +74,27 @@ function tryOutSection(input: PrInput, version: string) {
     ]
   }
   return [
-    `Automation tagged \`${input.testTag}\`. That starts \`build_test_package\` / \`publish_test\``,
-    `and publishes \`${input.packageName}@${version}\` under dist-tag **test** (not latest).`,
+    `This job force-pushes \`${input.reviewBranch}\` on \`${input.repository}\` only.`,
+    `It does **not** create tags. Publish a try-out package from that branch when ready.`,
     ``,
     "```bash",
-    `npm config set ${input.npmScope}:registry https://${input.registryHost}`,
-    `npm config set //${input.registryHost}/:_authToken="YOUR_GITHUB_TOKEN"`,
-    `npm install -g ${input.packageName}@${version}`,
+    ...checkout,
     "```",
   ]
 }
 
 export function renderPr(input: PrInput) {
-  const version = testPackageName(input.testTag)
   const fallbacks = input.results.filter((r) => r.how === "fallback")
-  const title = `chore(fork-sync): re-apply AIE onto ${input.upstreamTag} (try-out ${input.testTag})`
+  const title = `chore(fork-sync): re-apply AIE onto ${input.upstreamTag}`
   const lines = [
-    `AIE customizations re-applied onto pristine \`${input.upstreamTag}\`.`,
+    `AIE customizations re-applied onto \`${input.upstreamTag}\` from \`${input.repository}\`.`,
     ``,
-    `This pull request is for **review and tester install**. It is **not** a client release.`,
+    `This pull request is for **review**. It is **not** a client release.`,
     `Do **not** create \`${input.upstreamTag}-aie\` until testers are happy.`,
     ``,
-    `## Try-out package`,
+    `## Try-out`,
     ``,
-    ...tryOutSection(input, version),
+    ...tryOutSection(input),
     ``,
     `## What landed`,
     ``,

@@ -1,6 +1,6 @@
 /**
  * After a successful re-apply: write the pull request body and create/update the GitHub pull request.
- * Does not tag releases. The workflow tags vX.Y.Z-test separately.
+ * Does not create tags.
  */
 import { mkdirSync } from "fs"
 import { join } from "path"
@@ -19,7 +19,6 @@ const tree = process.env.FORK_SYNC_TREE ?? process.cwd()
 const config = await loadConfig(tree)
 const upstreamTag = process.env.UPSTREAM_TAG ?? ""
 const tagNoV = upstreamTag.replace(/^v/, "")
-const testTag = process.env.TEST_TAG ?? `v${tagNoV}-test`
 const reviewBranch = process.env.REVIEW_BRANCH ?? `sync/${tagNoV}-aie`
 const targetBranch = process.env.PR_TARGET_BRANCH ?? config.targetBranch
 const ref = aieRef(config)
@@ -49,7 +48,6 @@ const results: ReapplyResult[] = config.patches.map((p) => ({
 
 const pr = renderPr({
   upstreamTag,
-  testTag,
   reviewBranch,
   targetBranch,
   aieRef: ref,
