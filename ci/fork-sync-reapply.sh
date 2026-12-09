@@ -176,17 +176,21 @@ FORK_SYNC_TREE="${GITHUB_WORKSPACE}" AIE_REF="${AIE_REF}" bun run "${ENGINE_DIR}
 CONFORM_RC=$?
 set -e
 
-bun install
+# Do not `bun install` in the consumer tree. Consumers may use pnpm/npm; a root
+# bun install migrates their lockfile and trips packageManager bootstrap scripts.
+# Optional test installs stay behind whole-tree-gate.sh (FORK_SYNC_RUN_TESTS=1).
 
 mkdir -p .git/info
 {
   echo ".bun-cache/"
+  echo "bun.lock"
+  echo "node_modules/"
   echo "script/fork-sync/"
   echo ".opencode/agent/fork-sync-reapply.md"
 } >> .git/info/exclude
 
 git add -A
-git reset -- .bun-cache script/fork-sync .opencode/agent/fork-sync-reapply.md 2>/dev/null || true
+git reset -- .bun-cache bun.lock node_modules script/fork-sync .opencode/agent/fork-sync-reapply.md 2>/dev/null || true
 if git diff --cached --quiet -- .; then
   echo "No re-apply changes to commit"
 else
