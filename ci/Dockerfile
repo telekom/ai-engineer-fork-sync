@@ -2,7 +2,7 @@
 # the runner network so egress matches the runner:
 #   LLM Hub  https://llm-server.llmhub.t-systems.net
 #   Langfuse https://llmops.telekom.de
-ARG BUN_VERSION=1.3.14
+ARG BUN_VERSION=1.4.5
 FROM oven/bun:${BUN_VERSION}-debian
 
 ENV CI=true
