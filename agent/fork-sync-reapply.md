@@ -19,7 +19,7 @@ After greps pass, stop immediately. Do not re-Read with line offsets taken befor
 
 Do not fetch URLs. webfetch and websearch are disabled (CI has no egress to docs sites). Treat the intent and greps as complete; do not look up linter or library docs.
 
-The AIE npm scope is `@aie` (packages like `@aie/opencode-linux-x64` live at `node_modules/@aie/opencode-linux-x64`). Never invent a scope or path named `@aie-scoped`. If the intent shows a `path.join(modules, "@aie", name, "bin", binary)` snippet, insert that; do not paraphrase it into a different scope name.
+The AIE npm scope is the one named in the task prompt (`@aie` for Zoo Code, `@telekom` for OpenCode). Packages live at `node_modules/<scope>/<name>`. Never invent a different scope. If the intent shows a `path.join(modules, "<scope>", name, "bin", binary)` snippet, insert that scope; do not paraphrase it.
 
 Edit the files already in this checkout. Do not reconstruct last release. A failed grep makes CI discard your edit and copy last release — treat that as failure.
 

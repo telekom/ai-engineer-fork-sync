@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test"
 import { execSync } from "child_process"
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "fs"
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "fs"
 import { tmpdir } from "os"
 import { join } from "path"
 import { materializeViaGit, reapplyAll, reapplyPatch } from "../src/reapply"
@@ -137,6 +137,30 @@ test("reapply: add uses materializeAdd to fetch deterministic files", async () =
     materializeAdd: async () => writeFileSync(join(root, "a.ts"), "DONE\n"),
   })
   expect(res.status).toBe("ok")
+})
+
+test("reapply: removal deletes an existing target", async () => {
+  const root = mkdtempSync(join(tmpdir(), "reapply-removal-"))
+  writeFileSync(join(root, "CONTRIBUTING.md"), "# Contributing to OpenCode\n")
+  const patch = definePatch({
+    id: "drop-docs",
+    title: "drop",
+    strategy: "removal",
+    intent: "x",
+    targets: ["CONTRIBUTING.md"],
+    verify: [{ pattern: "Contributing to OpenCode", path: "CONTRIBUTING.md", expect: "absent" }],
+  })
+  const res = await reapplyPatch(patch, root, {
+    dispatchModify: async () => {
+      throw new Error("modify should not run")
+    },
+    materializeAdd: async () => {
+      throw new Error("add should not run")
+    },
+  })
+  expect(res.status).toBe("ok")
+  expect(res.how).toBe("removal")
+  expect(existsSync(join(root, "CONTRIBUTING.md"))).toBe(false)
 })
 
 test("reapplyAll: modify patches run concurrently and preserve input order", async () => {

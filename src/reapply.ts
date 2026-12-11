@@ -1,3 +1,5 @@
+import { rm } from "fs/promises"
+import { relative, resolve } from "path"
 import type { Patch } from "./patch"
 import { log } from "./log"
 import { runVerify, type VerifyResult } from "./verify"
@@ -120,7 +122,14 @@ export async function reapplyPatch(patch: Patch, treeRoot: string, deps: Reapply
         how = "fallback"
       }
     } else {
-      log("patch:removal", patch.id, { note: "no file copy; verify must stay absent" })
+      for (const target of patch.targets) {
+        const root = resolve(treeRoot)
+        const abs = resolve(root, target)
+        const rel = relative(root, abs)
+        if (!rel || rel.startsWith("..")) throw new Error(`refusing to remove ${target}`)
+        log("patch:removal", patch.id, { target })
+        await rm(abs, { recursive: true, force: true })
+      }
       how = "removal"
     }
   } catch (err) {

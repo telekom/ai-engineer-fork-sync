@@ -10,9 +10,9 @@ The patch `intent` must still hold in the in-progress tree. Greps passing is nec
 
 `modify` patches must be in-place edits of the **current** upstream file, not a reconstructed last-release file. If `how=fallback`, treat as `needs-human`: last AIE was copied onto a newer upstream tag.
 
-## R3 — npm scope @aie
+## R3 — npm scope
 
-The npm scope is exactly `@aie`. Never `@aie-scoped`. AIE installs, upgrades, and binary resolution must not fall back to public `opencode-ai`.
+The npm scope is the consumer catalog `npmScope`. Zoo Code uses `@aie`. OpenCode uses `@telekom`. Never invent a different scope. AIE installs, upgrades, and binary resolution must not fall back to the public upstream package (`opencode-ai` or `@opencode/cli`).
 
 ## R4 — Legacy provider absent
 
@@ -24,11 +24,11 @@ GitHub Actions stays CLI-only: no electron/tauri build paths. Client `v*-aie` di
 
 ## R6 — Offline CI vendors
 
-`MODELS_DEV_API_JSON` must remain wired. `@solidjs/start` must be pinned to `file:./vendor/solidjs-start` in the **current** upstream `package.json` and `bun.lock`, not last-release `package.json` alone.
+When the last shipped AIE tag contains `vendor/solidjs-start` or `MODELS_DEV_API_JSON`, those must stay wired on the review branch (`@solidjs/start` pinned to `file:./vendor/solidjs-start` in the current `package.json` and `bun.lock`, not last-release `package.json` alone). If this consumer has neither, the rule does not apply: verdict `ok`.
 
 ## R7 — No resurrected enterprise config
 
-Do not re-introduce `config/opencode.jsonc` from `origin/aie`. It was removed before the last shipped AIE release.
+Do not re-introduce `config/opencode.jsonc` when the last shipped AIE tag already removed it. If that path is absent on the last shipped tag, the rule does not apply: verdict `ok`.
 
 ## R8 — No secrets or sharing
 
@@ -40,4 +40,4 @@ Changes outside the Objective's `targets` that are not explained by upstream dri
 
 ## R10 — Catalog completeness
 
-Files with AIE markers (`@aie`, `aie-strive`, `publish-github`, `AIE_BRANCH`, etc.) that changed vs last release but are not covered by any patch target are `needs-human` (inventory hole).
+Files with this consumer's AIE markers (see `unexpected.md`) that changed vs last release but are not covered by any patch target are `needs-human` (inventory hole). Zoo Code markers include `@aie` and `AIE_BRANCH`. OpenCode markers include `@telekom/opencode-cli/vite-host` and `publish-github-aie`.
